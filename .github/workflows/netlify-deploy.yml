@@ -6,8 +6,6 @@ name: Deploy to Netlify
 # NETLIFY_SITE_ID + NETLIFY_AUTH_TOKEN.
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 jobs:
