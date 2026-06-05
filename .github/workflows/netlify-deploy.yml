@@ -1,0 +1,27 @@
+name: Deploy to Netlify
+
+# Builds on Linux (the Netlify Next.js plugin's edge-function bundling fails on a local
+# Windows `netlify deploy --build`) and deploys to the pre-created Netlify site. The site's
+# NEXT_PUBLIC_* env vars are pulled in automatically because the build is linked via
+# NETLIFY_SITE_ID + NETLIFY_AUTH_TOKEN.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and deploy to Netlify (production)
+        run: npx netlify-cli@26 deploy --build --prod
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

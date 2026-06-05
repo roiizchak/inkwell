@@ -1,0 +1,14 @@
+# Netlify deploy config for Inkwell (Next.js 16). The Next Runtime plugin handles the
+# build output, routing, ISR and the publish directory — do not set [build].publish.
+# Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in the Netlify UI
+# (Site settings -> Environment variables), not here — see DEPLOY.md.
+
+[build]
+  command = "npm run build"
+
+[build.environment]
+  # Match .nvmrc.
+  NODE_VERSION = "22"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
