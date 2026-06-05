@@ -1,7 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/orders", "/settings"];
+import { env } from "@/lib/env";
+
+// Default-deny: everything is protected unless it matches the public allowlist. Adding a new
+// signed-in route therefore protects it automatically — the failure mode is "locked out", not
+// "silently exposed". `/auth` covers the magic-link / OTP callback (app/auth/confirm) and must
+// stay public. The exact landing route `/` is handled separately (a prefix would match everything).
+const PUBLIC_PREFIXES = ["/login", "/sign-up", "/auth"];
+// Auth routes that a signed-in user should be bounced away from. Intentionally excludes `/auth`:
+// a logged-in user completing a magic link must be allowed to finish the callback.
 const AUTH_ROUTES = ["/login", "/sign-up"];
 
 // Refresh the session on every request and guard protected/auth routes.
@@ -9,8 +17,8 @@ export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       cookies: {
         getAll() {
@@ -35,10 +43,11 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some((p) => path.startsWith(p));
-  const isAuthRoute = AUTH_ROUTES.some((p) => path.startsWith(p));
+  const isPublic =
+    path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+  const isAuthRoute = AUTH_ROUTES.some((p) => path === p || path.startsWith(`${p}/`));
 
-  if (!user && isProtected) {
+  if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", path);

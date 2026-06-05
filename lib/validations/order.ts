@@ -37,7 +37,19 @@ export const orderFormSchema = z.object({
     .string()
     .max(2000, "Keep the brief under 2000 characters.")
     .optional(),
-  keywordsText: z.string().max(300).optional(),
+  keywordsText: z
+    .string()
+    .max(300)
+    .optional()
+    // Cap the post-split keyword count to match the DB constraint
+    // (orders_keywords_count: cardinality(keywords) <= 30) so the UI never accepts input the
+    // database will reject. Mirrors the split/trim/filter in toOrderInput below.
+    .refine(
+      (v) =>
+        !v ||
+        v.split(",").map((k) => k.trim()).filter(Boolean).length <= 30,
+      "Use 30 keywords or fewer."
+    ),
 });
 
 export type OrderFormValues = z.input<typeof orderFormSchema>;

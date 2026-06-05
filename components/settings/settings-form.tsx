@@ -115,7 +115,8 @@ export function SettingsForm() {
       .select("id")
       .single();
     if (error) {
-      toast.error(error.message);
+      console.error("Failed to save profile:", error.message);
+      toast.error("Could not save profile. Please try again.");
       return;
     }
     toast.success("Profile saved");
@@ -134,7 +135,8 @@ export function SettingsForm() {
       .select("id")
       .single();
     if (error) {
-      toast.error(error.message);
+      console.error("Failed to save preferences:", error.message);
+      toast.error("Could not save preferences. Please try again.");
       return;
     }
     toast.success("Preferences saved");

@@ -47,6 +47,7 @@ next-env.d.ts
 *.log
 /*.png
 .playwright-mcp/
+.playwright-cli/
 
 # Local Netlify folder
 .netlify

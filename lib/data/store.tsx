@@ -20,6 +20,20 @@ import { createClient } from "@/lib/supabase/client";
 
 const ATTACHMENTS_BUCKET = "attachments";
 
+// Client-side guard for fast feedback. The authoritative enforcement is the storage bucket's
+// file_size_limit + allowed_mime_types (see migration 20260605000000) — keep these in sync.
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_ATTACHMENT_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
+
 type OrdersContextValue = {
   orders: Order[];
   loading: boolean;
@@ -209,12 +223,23 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
   const uploadAttachment = useCallback(
     async (orderId: string, file: File) => {
       if (!userId) throw new Error("Not authenticated");
+      // Reject oversized / disallowed files before hitting the network (the bucket enforces the
+      // same rules server-side). These messages are intentionally user-facing.
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        throw new Error("File is too large (max 10 MB).");
+      }
+      if (!ALLOWED_ATTACHMENT_MIME.has(file.type)) {
+        throw new Error("Unsupported file type.");
+      }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const path = `${userId}/${orderId}/${crypto.randomUUID()}-${safeName}`;
       const { error: upErr } = await supabase.storage
         .from(ATTACHMENTS_BUCKET)
         .upload(path, file);
-      if (upErr) throw new Error(upErr.message);
+      if (upErr) {
+        console.error("Attachment upload failed:", upErr.message);
+        throw new Error("Could not upload file. Please try again.");
+      }
 
       const { data, error } = await supabase
         .from("order_attachments")
@@ -229,7 +254,8 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
       if (error) {
         // Roll back the orphaned storage object.
         await supabase.storage.from(ATTACHMENTS_BUCKET).remove([path]);
-        throw new Error(error.message);
+        console.error("Attachment record insert failed:", error.message);
+        throw new Error("Could not upload file. Please try again.");
       }
 
       setOrders((prev) =>

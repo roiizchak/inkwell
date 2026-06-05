@@ -1,14 +1,24 @@
+import { redirect } from "next/navigation";
+
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
 import { MobileTopbar } from "@/components/dashboard/mobile-nav";
 import { OrdersProvider } from "@/lib/data/store";
+import { createClient } from "@/lib/supabase/server";
 
-// Authenticated app shell. The auth guard is added in Stage 3 (middleware +
-// server-side getUser()).
-export default function DashboardLayout({
+// Authenticated app shell. Defense in depth: the proxy middleware already gates these routes,
+// but we re-verify the session server-side here so a middleware gap can't render the shell to an
+// unauthenticated user. Trust getUser() (validates the JWT), never getSession().
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
   return (
     <OrdersProvider>
       <div className="bg-background min-h-screen">
