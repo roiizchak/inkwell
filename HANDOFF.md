@@ -135,7 +135,7 @@ context files. Use `$impeccable craft <feature>` for new surfaces.
 | 2 | Interactive with local data (localStorage) + routing | ✅ Done |
 | 3 | Supabase auth + DB + RLS + Storage (data layer swapped) | ✅ Done |
 | 4 | Public marketing landing page | ✅ Done |
-| 5 | E2E sweep: middleware/security, tests, **email delivery**, deploy + retest | ⏳ **Not started** |
+| 5 | Security headers, tests (Vitest+Playwright), **email delivery**, deploy + retest | ✅ **Done — LIVE** |
 
 Each stage ended with a Codex code review whose findings were applied (open-redirect guard,
 cookie preservation on redirect, attachment order-ownership RLS, upload rollback, a11y fixes,
@@ -156,6 +156,25 @@ scroll-lock restore, reveal fallback, etc.).
 - Motion utilities (`ink-rise`, `ink-reveal`) live at the bottom of `app/globals.css`, with
   `prefers-reduced-motion` fallbacks.
 - **Pricing numbers are placeholders** ($290 / $690 / Custom). Replace with real pricing.
+
+### Stage 5 — productionization & deploy (most recent work, LIVE)
+Twice Codex-reviewed (plan + diff). Build green, **unit 52/52**, **e2e 2/2**.
+- **Email on status change:** `supabase/functions/notify-status-change/index.ts` (Deno + Resend). Gated on a
+  shared-secret header (`x-webhook-secret`, constant-time compare; deployed `--no-verify-jwt`). Diffs
+  old/new status, respects `profiles.email_notifications`, fetches the recipient via
+  `auth.admin.getUserById`, HTML-escapes the title + sanitizes the subject. The label map is kept in sync
+  with `lib/format.ts` by a unit test. Fired in prod by a live `pg_net` trigger (created via `psql`, not a
+  committed migration — secret stays out of git).
+- **Security headers:** `next.config.ts` `headers()` — CSP as **Report-Only** (dev/prod split, Supabase
+  `connect-src` incl `wss`) + hard headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy,
+  Permissions-Policy, HSTS prod-only). Flip CSP to enforcing after observing zero violations (DEPLOY.md §3).
+- **Real bug fixed:** `OrderForm` submit is gated on `ready={!loading}` (`new-order-form.tsx`) — a fast user
+  could previously submit before the auth session resolved and hit a "Not authenticated" toast.
+- **Tests:** Vitest (`vitest.config.ts`, `lib/__tests__/*`) + Playwright (`playwright.config.ts`, `e2e/`,
+  `globalSetup` health-check + `supabase db reset`, `E2E_SKIP_RESET=1` to skip). `npm run test` / `npm run e2e`.
+- **Deploy:** `netlify.toml` + `@netlify/plugin-nextjs`; full runbook in **`DEPLOY.md`**. See `CLAUDE.md`
+  "Live deployment" for the live URLs, the Windows-edge-bundler / EXDEV gotchas, and the Docker-on-Linux
+  build command. Deferred follow-ups (idempotency table, exact Edge dep pins) documented in DEPLOY.md §3b.
 
 ---
 

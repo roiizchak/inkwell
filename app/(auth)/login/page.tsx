@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -16,6 +16,12 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const redirect = safeInternalPath(params.get("redirect"));
+  const authError = params.get("error");
+
+  // Surface auth-callback failures (e.g. an expired magic link) bounced back from /auth/confirm.
+  useEffect(() => {
+    if (authError) toast.error(authError);
+  }, [authError]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
